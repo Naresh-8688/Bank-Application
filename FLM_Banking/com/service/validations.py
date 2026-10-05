@@ -1,7 +1,7 @@
 import re
-from random import randint
-import hashlib
+import secrets
 from FLM_Banking.com.repo.db_operations import *
+from FLM_Banking.com.service.user_security import hash_password_with_salt
 
 def genderValidation():
     while 1:
@@ -131,12 +131,6 @@ def emailValidation():
 
 def passwordValidation():
     while -10:
-        # update for password strength
-        # salt = secrets.token_hex(16)  # 16 bytes of random data
-
-        # generating salt randomly
-        salt = randint(00000,99999)
-
         # taking password from user
         password = input("Please type your Password: ")
 
@@ -146,13 +140,8 @@ def passwordValidation():
 
         # comparing both password and confirm password, if same proceed
         if password == confirmPassword:
-
-            # adding salt with password
-            password = str(salt) + password
-
-            # hashing password to maintain security
-            password = hashlib.sha256(password.encode()).hexdigest()
-            return salt, password
+            salt = secrets.token_hex(16)
+            return salt, hash_password_with_salt(salt, password)
         else:
             print("[-] Password and Confirm Password do no match try again....")
             print()

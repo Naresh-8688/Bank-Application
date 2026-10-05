@@ -1,46 +1,40 @@
 import hashlib
-import secrets
-import time
-from FLM_Banking.com.repo.db_operations import *
+import hmac
+
+PASSWORD_HASH_SCHEME = "pbkdf2_sha256"
+PASSWORD_HASH_ITERATIONS = 600_000
 
 
-def hash_password_with_salt(salt,password):
-    # Generate a random salt
-    #salt = secrets.token_hex(16)  # 16 bytes of random data
-
-    # Concatenate the salt and password
-    salted_password = str(salt) + password
-
-    # Hash the salted password using SHA-256
-    hashed_password = hashlib.sha256(salted_password.encode()).hexdigest()
-
-    # Return the salt and hashed password as a tuple
-    return hashed_password
+def hash_password_with_salt(salt, password):
+    digest = hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        str(salt).encode("utf-8"),
+        PASSWORD_HASH_ITERATIONS,
+    ).hex()
+    return f"{PASSWORD_HASH_SCHEME}${PASSWORD_HASH_ITERATIONS}${digest}"
 
 
+def verify_password(salt, password, stored_hash):
+    if stored_hash.startswith(f"{PASSWORD_HASH_SCHEME}$"):
+        try:
+            scheme, iterations_text, expected_digest = stored_hash.split("$", 2)
+            iterations = int(iterations_text)
+        except (ValueError, AttributeError):
+            return False, False
 
+        if scheme != PASSWORD_HASH_SCHEME or not 1 <= iterations <= 1_000_000:
+            return False, False
 
-# def reset_variable_after_30_seconds(user_email):
-#     # Set the initial time
-#     start_time = time.time()
-#     while True:
-#         # Check the current time
-#         current_time = time.time()
-#
-#         # Calculate the elapsed time
-#         elapsed_time = current_time - start_time
-#
-#         if elapsed_time >= 30:  # 30seconds
-#             # Reset the variable to 0 here
-#             update_data('flm_users', values={'failedcountattempts': 0}, conditions={'email': user_email})
-#             print("[+] Hurray... Account is Unlocked... Try Logging in Now...")
-#             print()
-#             break
+        actual_digest = hashlib.pbkdf2_hmac(
+            "sha256",
+            password.encode("utf-8"),
+            str(salt).encode("utf-8"),
+            iterations,
+        ).hex()
+        return hmac.compare_digest(actual_digest, expected_digest), False
 
-
-# # Example usage:
-# password = "my_secure_password"
-# salt, hashed_password = hash_password_with_salt(password)
-#
-# print("Salt:", salt)
-# print("Hashed Password:", hashed_password)
+    legacy_digest = hashlib.sha256(
+        (str(salt) + password).encode("utf-8")
+    ).hexdigest()
+    return hmac.compare_digest(legacy_digest, stored_hash), True
